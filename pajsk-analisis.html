@@ -581,38 +581,38 @@ function divColor(d, lim) {             // mencapah: jingga (turun) – kelabu �
 }
 
 /* Bar mencapah (perubahan) */
-function divergingBars(W, items, label) {
+function divergingBars(W, items, label, { gps } = {}) {
   const left = Math.min(190, W * .36), right = 44, rowH = 24, top = 6;
   const H = top + items.length * rowH + 22;
-  const lim = Math.max(1, ...items.map(i => Math.abs(i.d)));
+  const lim = Math.max(gps ? .05 : 1, ...items.map(i => Math.abs(i.d))), fd = gps ? f2 : f1, zero = gps ? .005 : .05;
   const half = (W - left - right) / 2, mid = left + half;
   let out = '<line x1="' + mid + '" x2="' + mid + '" y1="' + top + '" y2="' + (H - 18) + '" stroke="#9fb3c4"/>';
   items.forEach((it, i) => {
-    const y = top + i * rowH, w = half * Math.abs(it.d) / lim, pos = it.d >= 0, x = pos ? mid : mid - w;
+    const y = top + i * rowH, w = half * Math.abs(it.d) / lim, pos = gps ? it.d <= 0 : it.d >= 0, x = pos ? mid : mid - w;   // pos = bertambah baik (kanan)
     out += txt(left - 8, y + 16, esc(it.label), { 'text-anchor': 'end', 'font-size': 11, fill: '#0f2236' });
     out += '<rect class="hit" x="' + x + '" y="' + (y + 5) + '" width="' + Math.max(1, w) + '" height="15" rx="3" fill="' + (pos ? '#1f5eb3' : '#c85214') + '"' + tip(it.tip) + '/>';
-    out += txt(pos ? x + w + 5 : x - 5, y + 16, (Math.abs(it.d) < .05 ? '±' : pos ? '+' : '−') + f1.format(Math.abs(it.d)), { 'text-anchor': pos ? 'start' : 'end', 'font-size': 10.5, 'font-weight': 700, fill: pos ? '#1f5eb3' : '#a2410f' });
+    out += txt(pos ? x + w + 5 : x - 5, y + 16, (Math.abs(it.d) < zero ? '±' : it.d > 0 ? '+' : '−') + fd.format(Math.abs(it.d)), { 'text-anchor': pos ? 'start' : 'end', 'font-size': 10.5, 'font-weight': 700, fill: Math.abs(it.d) < zero ? '#7d8fa0' : pos ? '#1f5eb3' : '#a2410f' });
   });
-  out += txt(mid - 6, H - 4, '◀ menurun', { 'text-anchor': 'end', 'font-size': 10, fill: '#a2410f' }) + txt(mid + 6, H - 4, 'meningkat ▶', { 'font-size': 10, fill: '#1f5eb3' });
+  out += txt(mid - 6, H - 4, gps ? '◀ merosot (GPS naik)' : '◀ menurun', { 'text-anchor': 'end', 'font-size': 10, fill: '#a2410f' }) + txt(mid + 6, H - 4, gps ? 'bertambah baik (GPS turun) ▶' : 'meningkat ▶', { 'font-size': 10, fill: '#1f5eb3' });
   return svg(W, H, out, label);
 }
 
 /* Dumbbell: dua titik (sebelum → selepas) */
-function dumbbell(W, items, { lo, hi, label }) {
+function dumbbell(W, items, { lo, hi, label, gps }) {
   const left = Math.min(210, W * .38), right = 50, rowH = 30, top = 22;
   const H = top + items.length * rowH + 4, pw = W - left - right;
   const X = v => left + pw * (v - lo) / (hi - lo);
   let out = '';
-  const stepD = [1, 2, 2.5, 5, 10, 20, 25].find(st => (hi - lo) / st <= 6) || 25;
-  for (let v = Math.ceil(lo / stepD) * stepD; v <= hi + 1e-9; v += stepD) { out += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (top - 6) + '" y2="' + (H - 4) + '" stroke="#eef2f6"/>' + txt(X(v), 12, f0.format(v), { 'text-anchor': 'middle', 'font-size': 9.5, fill: '#7d8fa0' }); }
+  const stepD = (gps ? [.05, .1, .2, .25, .5, 1] : [1, 2, 2.5, 5, 10, 20, 25]).find(st => (hi - lo) / st <= 6) || 25, fd = gps ? f2 : f1;
+  for (let v = Math.ceil(lo / stepD) * stepD; v <= hi + 1e-9; v += stepD) { out += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (top - 6) + '" y2="' + (H - 4) + '" stroke="#eef2f6"/>' + txt(X(v), 12, (gps ? f2 : f0).format(v), { 'text-anchor': 'middle', 'font-size': 9.5, fill: '#7d8fa0' }); }
   items.forEach((it, i) => {
-    const y = top + i * rowH + 12, xa = X(it.a), xb = X(it.b), up = it.b >= it.a;
+    const y = top + i * rowH + 12, xa = X(it.a), xb = X(it.b), up = gps ? it.b <= it.a : it.b >= it.a;   // up = bertambah baik
     out += txt(left - 10, y + 4, esc(it.label), { 'text-anchor': 'end', 'font-size': 11, fill: '#0f2236' });
     out += '<line class="fade" x1="' + xa + '" x2="' + xb + '" y1="' + y + '" y2="' + y + '" stroke="' + (up ? '#1f5eb3' : '#c85214') + '" stroke-width="3" stroke-linecap="round" opacity=".5"/>';
     out += '<circle class="hit" cx="' + xa + '" cy="' + y + '" r="6" fill="' + it.ca + '" stroke="#fff" stroke-width="2"' + tip(it.tipA) + '/>';
     out += '<circle class="hit" cx="' + xb + '" cy="' + y + '" r="6" fill="' + it.cb + '" stroke="#fff" stroke-width="2"' + tip(it.tipB) + '/>';
     const d = it.b - it.a;
-    out += txt(Math.max(xa, xb) + 10, y + 4, (Math.abs(d) < .05 ? '±' : d > 0 ? '+' : '−') + f1.format(Math.abs(d)), { 'font-size': 10.5, 'font-weight': 700, fill: up ? '#1f5eb3' : '#a2410f' });
+    out += txt(Math.max(xa, xb) + 10, y + 4, (Math.abs(d) < (gps ? .005 : .05) ? '±' : d > 0 ? '+' : '−') + fd.format(Math.abs(d)), { 'font-size': 10.5, 'font-weight': 700, fill: up ? '#1f5eb3' : '#a2410f' });
   });
   return svg(W, H, out, label);
 }
@@ -675,56 +675,58 @@ function spark(W, ys, vals, invert) {
   return svg(W, H, out, 'trend');
 }
 
-/* ---------------- Ulasan automatik ---------------- */
-function movementWord(d) {
+/* ---------------- Ulasan automatik (berasaskan GPS: lebih rendah lebih baik) ---------------- */
+function movementWord(d) {          // d = perubahan GPS (negatif = bertambah baik)
   const a = Math.abs(d);
-  if (a < 0.3) return 'kekal stabil (perubahan ' + f1.format(a) + ' mata)';
-  if (a < 1.5) return (d > 0 ? 'meningkat' : 'menurun') + ' sedikit (' + f1.format(a) + ' mata)';
-  return (d > 0 ? 'meningkat ' : 'menurun ') + (a < 5 ? 'sebanyak ' : 'dengan ketara sebanyak ') + f1.format(a) + ' mata peratusan';
+  if (a < 0.01) return 'kekal stabil (perubahan GPS ' + f2.format(a) + ')';
+  const dir = d < 0 ? 'bertambah baik' : 'merosot', how = d < 0 ? 'GPS turun ' : 'GPS naik ';
+  if (a < 0.05) return dir + ' sedikit (' + how + f2.format(a) + ')';
+  return dir + (a < 0.2 ? ' (' : ' dengan ketara (') + how + f2.format(a) + ')';
 }
+const gpsTxt = s => 'GPS ' + f2.format(s.gps) + ' (%GPS ' + f1.format(s.pct) + '%)';
 function narrative(y, p) {
   const s = S(y);
   if (!s) return '<p>Tiada rekod keseluruhan sekolah untuk sesi ' + y + '.</p>';
   const ps = p ? S(p) : null;
-  let h = '<p>Pada sesi <b>' + y + '</b>, pencapaian PAJSK keseluruhan sekolah mencatat <b>%GPS ' + f1.format(s.pct) + '%</b> (GPS ' + f2.format(s.gps) + ') melibatkan ' + f0.format(s.n) + ' murid.';
-  if (ps) h += ' Berbanding sesi ' + p + ' (' + f1.format(ps.pct) + '%), pencapaian ' + movementWord(s.pct - ps.pct) + '.';
+  let h = '<p>Pada sesi <b>' + y + '</b>, pencapaian PAJSK keseluruhan sekolah mencatat <b>GPS ' + f2.format(s.gps) + '</b> (%GPS ' + f1.format(s.pct) + '%) melibatkan ' + f0.format(s.n) + ' murid.';
+  if (ps) h += ' Berbanding sesi ' + p + ' (GPS ' + f2.format(ps.gps) + '), pencapaian ' + movementWord(s.gps - ps.gps) + '.';
   h += '</p><p>Seramai <b>' + f0.format(s.counts[0]) + ' murid (' + f1.format(s.aShare) + '%)</b> memperoleh gred A dan ' + f0.format(s.counts[1]) + ' murid (' + f1.format(s.counts[1] / s.n * 100) + '%) gred B.';
   if (s.cPlus) h += ' Masih terdapat ' + f0.format(s.cPlus) + ' murid pada gred C ke bawah.';
   if (ps) { const d = s.aShare - ps.aShare; if (Math.abs(d) >= 0.3) h += ' Peratus murid gred A ' + (d > 0 ? 'bertambah ' : 'berkurang ') + f1.format(Math.abs(d)) + ' mata.'; }
   h += '</p>';
-  const us = SUBUNITS.map(u => ({ u, s: S(y, u), ps: p ? S(p, u) : null })).filter(x => x.s).sort((a, b) => b.s.pct - a.s.pct);
+  const us = SUBUNITS.map(u => ({ u, s: S(y, u), ps: p ? S(p, u) : null })).filter(x => x.s).sort((a, b) => a.s.gps - b.s.gps);
   if (us.length) {
-    h += '<h4>Mengikut unit</h4><p>Unit terbaik ialah <b>' + nm(us[0].u) + '</b> (' + f1.format(us[0].s.pct) + '%)';
-    if (us.length > 1) h += ', manakala <b>' + nm(us.at(-1).u) + '</b> paling rendah (' + f1.format(us.at(-1).s.pct) + '%), iaitu jurang ' + f1.format(us[0].s.pct - us.at(-1).s.pct) + ' mata';
+    h += '<h4>Mengikut unit</h4><p>Unit terbaik ialah <b>' + nm(us[0].u) + '</b> (' + gpsTxt(us[0].s) + ')';
+    if (us.length > 1) h += ', manakala <b>' + nm(us.at(-1).u) + '</b> paling lemah (' + gpsTxt(us.at(-1).s) + '), iaitu jurang GPS ' + f2.format(us.at(-1).s.gps - us[0].s.gps);
     h += '.';
-    const moves = us.filter(x => x.ps).map(x => ({ ...x, d: x.s.pct - x.ps.pct })).sort((a, b) => b.d - a.d);
+    const moves = us.filter(x => x.ps).map(x => ({ ...x, d: x.s.gps - x.ps.gps })).sort((a, b) => a.d - b.d);
     if (moves.length) {
-      const up = moves[0], down = moves.at(-1);
-      if (up.d >= 0.3) h += ' Peningkatan terbesar dicatat oleh ' + nm(up.u) + ' (+' + f1.format(up.d) + ' mata).';
-      if (down.d <= -0.3) h += ' ' + nm(down.u) + ' menurun ' + f1.format(-down.d) + ' mata.';
-      const big = moves.filter(m => Math.abs(m.d) >= 10);
-      if (big.length) h += ' <i>Perubahan melebihi 10 mata bagi ' + big.map(m => nm(m.u)).join(', ') + ' wajar disahkan dengan rekod PAJSK asal.</i>';
+      const best = moves[0], worst = moves.at(-1);
+      if (best.d <= -0.01) h += ' Peningkatan terbesar dicatat oleh ' + nm(best.u) + ' (GPS turun ' + f2.format(-best.d) + ').';
+      if (worst.d >= 0.01) h += ' ' + nm(worst.u) + ' merosot (GPS naik ' + f2.format(worst.d) + ').';
+      const big = moves.filter(m => Math.abs(m.d) >= 0.4);
+      if (big.length) h += ' <i>Perubahan GPS melebihi 0.40 bagi ' + big.map(m => nm(m.u)).join(', ') + ' wajar disahkan dengan rekod PAJSK asal.</i>';
     }
     h += '</p>';
   }
-  const ts = FORMS.map(t => ({ t, s: S(y, 'SEKOLAH', t), ps: p ? S(p, 'SEKOLAH', t) : null })).filter(x => x.s).sort((a, b) => b.s.pct - a.s.pct);
+  const ts = FORMS.map(t => ({ t, s: S(y, 'SEKOLAH', t), ps: p ? S(p, 'SEKOLAH', t) : null })).filter(x => x.s).sort((a, b) => a.s.gps - b.s.gps);
   if (ts.length > 1) {
-    h += '<h4>Mengikut tingkatan</h4><p><b>' + nm(ts[0].t) + '</b> mencatat %GPS tertinggi (' + f1.format(ts[0].s.pct) + '%) dan <b>' + nm(ts.at(-1).t) + '</b> terendah (' + f1.format(ts.at(-1).s.pct) + '%).';
-    const tm = ts.filter(x => x.ps).map(x => ({ ...x, d: x.s.pct - x.ps.pct }));
-    const dec = tm.filter(x => x.d <= -0.5).sort((a, b) => a.d - b.d), inc = tm.filter(x => x.d >= 0.5).sort((a, b) => b.d - a.d);
-    if (inc.length) h += ' Peningkatan pada ' + inc.map(x => nm(x.t) + ' (+' + f1.format(x.d) + ')').join(', ') + '.';
-    if (dec.length) h += ' Penurunan pada ' + dec.map(x => nm(x.t) + ' (−' + f1.format(-x.d) + ')').join(', ') + '.';
+    h += '<h4>Mengikut tingkatan</h4><p><b>' + nm(ts[0].t) + '</b> mencatat GPS terbaik (' + f2.format(ts[0].s.gps) + ') dan <b>' + nm(ts.at(-1).t) + '</b> paling lemah (' + f2.format(ts.at(-1).s.gps) + ').';
+    const tm = ts.filter(x => x.ps).map(x => ({ ...x, d: x.s.gps - x.ps.gps }));
+    const better = tm.filter(x => x.d <= -0.02).sort((a, b) => a.d - b.d), worse = tm.filter(x => x.d >= 0.02).sort((a, b) => b.d - a.d);
+    if (better.length) h += ' Bertambah baik: ' + better.map(x => nm(x.t) + ' (−' + f2.format(-x.d) + ')').join(', ') + '.';
+    if (worse.length) h += ' Merosot: ' + worse.map(x => nm(x.t) + ' (+' + f2.format(x.d) + ')').join(', ') + '.';
     h += '</p>';
   }
   const tips = [];
   if (us.length) {
     const w = us.at(-1), cShare = w.s.cPlus / w.s.n * 100;
-    tips.push('Beri keutamaan kepada <b>' + nm(w.u) + '</b>' + (cShare >= 20 ? ': ' + f1.format(cShare) + '% murid masih di gred C ke bawah.' : '.') + ' Galakkan penyertaan pertandingan peringkat daerah/negeri, pelantikan jawatan dan rekod kehadiran yang lengkap.');
+    tips.push('Beri keutamaan kepada <b>' + nm(w.u) + '</b> (GPS ' + f2.format(w.s.gps) + ')' + (cShare >= 20 ? ': ' + f1.format(cShare) + '% murid masih di gred C ke bawah.' : '.') + ' Galakkan penyertaan pertandingan peringkat daerah/negeri, pelantikan jawatan dan rekod kehadiran yang lengkap.');
   }
   if (s.aShare < 15) tips.push('Peratus gred A (' + f1.format(s.aShare) + '%) masih rendah. Kenal pasti murid gred B yang hampir mencapai gred A dan libatkan mereka dalam program kecemerlangan kokurikulum.');
-  const dropT = ts.filter(x => x.ps && x.s.pct - x.ps.pct <= -1).sort((a, b) => (a.s.pct - a.ps.pct) - (b.s.pct - b.ps.pct))[0];
-  if (dropT) tips.push('Pantau ' + nm(dropT.t) + ': pastikan rekod penglibatan dan komitmen murid dikemas kini sebelum penilaian akhir.');
-  if (ps && s.pct - ps.pct >= 0.3) tips.push('Kekalkan amalan yang menyumbang kepada peningkatan ' + f1.format(s.pct - ps.pct) + ' mata dan dokumentasikannya sebagai eviden SKPMg2 Standard 3.2.');
+  const dropT = ts.filter(x => x.ps && x.s.gps - x.ps.gps >= 0.04).sort((a, b) => (b.s.gps - b.ps.gps) - (a.s.gps - a.ps.gps))[0];
+  if (dropT) tips.push('Pantau ' + nm(dropT.t) + ' (GPS naik ' + f2.format(dropT.s.gps - dropT.ps.gps) + '): pastikan rekod penglibatan dan komitmen murid dikemas kini sebelum penilaian akhir.');
+  if (ps && ps.gps - s.gps >= 0.01) tips.push('Kekalkan amalan yang menurunkan GPS sebanyak ' + f2.format(ps.gps - s.gps) + ' dan dokumentasikannya sebagai eviden SKPMg2 Standard 3.2.');
   if (tips.length) h += '<h4>Cadangan tindakan</h4><ul>' + tips.map(t => '<li>' + t + '</li>').join('') + '</ul>';
   return h;
 }
@@ -761,8 +763,8 @@ function render() {
   /* ---- 1. Ringkasan ---- */
   html += head('ringkasan', 'Ringkasan', 'Prestasi sekolah ' + (B ? B + ' → ' + F : F), 'Angka utama keseluruhan sekolah. Titik berwarna di bawah setiap angka menunjukkan sesi yang dipilih.');
   const kpis = [
-    ['%GPS sekolah', s => s.pct, v => f1.format(v) + '<small>%</small>', true, 1, ' mata', false],
     ['GPS sekolah', s => s.gps, v => f2.format(v), false, 2, '', false],   // garis ikut nilai sebenar: GPS turun → garis menurun
+    ['%GPS sekolah', s => s.pct, v => f1.format(v) + '<small>%</small>', true, 1, ' mata', false],
     ['Murid gred A', s => s.aShare, v => f1.format(v) + '<small>%</small>', true, 1, ' mata', false],
     ['Bilangan murid', s => s.n, v => f0.format(v), null, 0, ' murid', false]
   ];
@@ -774,25 +776,25 @@ function render() {
       (dl ? '<span class="delta ' + dl.cls + '">' + dl.text + (B ? ' vs ' + B : '') + '</span>' : '') +
       '<div class="spark">' + chartBox('spark' + i, w => spark(w, ys, ys.map(y => { const s = S(y); return s ? get(s) : null; }), inv)) + '</div></article>';
   });
-  const rank = SUBUNITS.map(u => ({ u, s: S(F, u), b: B ? S(B, u) : null })).filter(x => x.s).sort((a, b) => b.s.pct - a.s.pct);
-  html += card('', 'Kedudukan unit · sesi ' + F, '%GPS setiap unit dan perubahan berbanding ' + (B || 'sesi sebelumnya'),
-    '<table><tbody>' + rank.map((x, i) => { const d = delta(x.b?.pct, x.s.pct, true); return '<tr><td><b>' + (i + 1) + '.</b> ' + nm(x.u) + '</td><td></td><td>' + f1.format(x.s.pct) + '%<span class="bar" style="width:' + Math.round(x.s.pct) + 'px;background:' + UNIT_COLORS[x.u] + '"></span></td><td class="' + (d?.cls || 'same') + '">' + (d ? d.text : '–') + '</td></tr>'; }).join('') + '</tbody></table>');
+  const rank = SUBUNITS.map(u => ({ u, s: S(F, u), b: B ? S(B, u) : null })).filter(x => x.s).sort((a, b) => a.s.gps - b.s.gps);
+  html += card('', 'Kedudukan unit · sesi ' + F, 'GPS setiap unit (lebih rendah lebih baik) dan perubahan berbanding ' + (B || 'sesi sebelumnya'),
+    '<table><tbody>' + rank.map((x, i) => { const d = delta(x.b?.gps, x.s.gps, false, 2, ''); return '<tr><td><b>' + (i + 1) + '.</b> ' + nm(x.u) + '</td><td></td><td>GPS ' + f2.format(x.s.gps) + '<span class="bar" style="width:' + Math.round(x.s.pct) + 'px;background:' + UNIT_COLORS[x.u] + '"></span></td><td class="' + (d?.cls || 'same') + '">' + (d ? d.text : '–') + '</td></tr>'; }).join('') + '</tbody></table>');
   const hl = [];
-  if (sF && sB) hl.push((sF.pct >= sB.pct ? '📈 ' : '📉 ') + '%GPS sekolah ' + movementWord(sF.pct - sB.pct) + ' dari ' + B + ' ke ' + F + '.');
-  if (rank.length) hl.push('🏆 Unit terbaik ' + F + ': <b>' + nm(rank[0].u) + '</b> (' + f1.format(rank[0].s.pct) + '%).');
-  const mv = rank.filter(x => x.b).map(x => ({ ...x, d: x.s.pct - x.b.pct })).sort((a, b) => b.d - a.d);
-  if (mv.length && mv[0].d > 0.3) hl.push('🚀 Peningkatan terbesar: <b>' + nm(mv[0].u) + '</b> (+' + f1.format(mv[0].d) + ' mata).');
-  if (rank.length > 1) { const w = rank.at(-1); hl.push('🎯 Perlu perhatian: <b>' + nm(w.u) + '</b> (' + f1.format(w.s.pct) + '%; ' + f1.format(w.s.cPlus / w.s.n * 100) + '% murid gred C ke bawah).'); }
-  const bestT = FORMS.map(t => ({ t, s: S(F, 'SEKOLAH', t) })).filter(x => x.s).sort((a, b) => b.s.pct - a.s.pct);
-  if (bestT.length) hl.push('🎓 Tingkatan terbaik: <b>' + nm(bestT[0].t) + '</b> (' + f1.format(bestT[0].s.pct) + '%).');
+  if (sF && sB) hl.push((sF.gps <= sB.gps ? '📈 ' : '📉 ') + 'GPS sekolah ' + movementWord(sF.gps - sB.gps) + ' dari ' + B + ' ke ' + F + '.');
+  if (rank.length) hl.push('🏆 Unit terbaik ' + F + ': <b>' + nm(rank[0].u) + '</b> (GPS ' + f2.format(rank[0].s.gps) + ').');
+  const mv = rank.filter(x => x.b).map(x => ({ ...x, d: x.s.gps - x.b.gps })).sort((a, b) => a.d - b.d);
+  if (mv.length && mv[0].d <= -0.01) hl.push('🚀 Peningkatan terbesar: <b>' + nm(mv[0].u) + '</b> (GPS turun ' + f2.format(-mv[0].d) + ').');
+  if (rank.length > 1) { const w = rank.at(-1); hl.push('🎯 Perlu perhatian: <b>' + nm(w.u) + '</b> (GPS ' + f2.format(w.s.gps) + '; ' + f1.format(w.s.cPlus / w.s.n * 100) + '% murid gred C ke bawah).'); }
+  const bestT = FORMS.map(t => ({ t, s: S(F, 'SEKOLAH', t) })).filter(x => x.s).sort((a, b) => a.s.gps - b.s.gps);
+  if (bestT.length) hl.push('🎓 Tingkatan terbaik: <b>' + nm(bestT[0].t) + '</b> (GPS ' + f2.format(bestT[0].s.gps) + ').');
   html += card('', 'Sorotan utama', 'Dijana automatik daripada data', '<ul style="margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:.9rem">' + hl.map(x => '<li>' + x + '</li>').join('') + '</ul>');
   html += endSec;
 
   /* ---- 2. Mengikut unit ---- */
   html += head('unit-sec', 'Perbandingan unit', 'Mengikut unit · ' + (tg === 'KESELURUHAN' ? 'semua tingkatan' : nm(tg)), 'Setiap warna ialah satu sesi. Tukar pilihan "Tingkatan" di atas untuk melihat satu tingkatan sahaja.');
-  html += card('', '% GPS mengikut unit', 'Lebih tinggi lebih baik', chartBox('u-pct', w => groupedBars(w, { cats: UNITS.map(u => SHORT[u]), series: ser(y => UNITS.map(u => S(y, u, tg)?.pct ?? null)), label: '%GPS mengikut unit' })) + yearLegend(ys));
   const gMax = niceMax(Math.max(2, ...ys.flatMap(y => UNITS.map(u => S(y, u, tg)?.gps || 0))), .5);
   html += card('', 'GPS mengikut unit', 'Lebih rendah lebih baik (1 = semua murid gred A)', chartBox('u-gps', w => groupedBars(w, { cats: UNITS.map(u => SHORT[u]), series: ser(y => UNITS.map(u => S(y, u, tg)?.gps ?? null)), max: gMax, step: .5, digits: 2, unit: '', label: 'GPS mengikut unit' })) + yearLegend(ys));
+  html += card('', '% GPS mengikut unit', 'Lebih tinggi lebih baik', chartBox('u-pct', w => groupedBars(w, { cats: UNITS.map(u => SHORT[u]), series: ser(y => UNITS.map(u => S(y, u, tg)?.pct ?? null)), label: '%GPS mengikut unit' })) + yearLegend(ys));
   html += card('w8', 'Prestasi murid mengikut unit (taburan gred)', 'Peratus murid bagi setiap gred. Halakan tetikus pada bar untuk melihat bilangan murid.',
     chartBox('u-grade', w => gradeStack(w, UNITS.flatMap((u, ui) => ys.map((y, yi) => ({ label: SHORT[u] + ' ' + y, st: S(y, u, tg), color: yc(y), sep: ui > 0 && yi === 0 }))), 'Taburan gred mengikut unit')) + gradeLegend());
   // Radar GPS (seperti carta Excel): paksi 0 hingga GPS tertinggi; bentuk lebih kecil = lebih baik
@@ -802,41 +804,42 @@ function render() {
 
   /* ---- 3. Mengikut tingkatan ---- */
   html += head('ting-sec', 'Perbandingan tingkatan', 'Mengikut tingkatan · ' + nm(un), 'Tukar pilihan "Unit" di atas untuk melihat tingkatan dalam unit tertentu.');
-  html += card('', '% GPS mengikut tingkatan', 'Lebih tinggi lebih baik', chartBox('t-pct', w => groupedBars(w, { cats: TINGS.map(tingCat), series: ser(y => TINGS.map(t => S(y, un, t)?.pct ?? null)), label: '%GPS mengikut tingkatan' })) + yearLegend(ys));
   const gMax2 = niceMax(Math.max(2, ...ys.flatMap(y => TINGS.map(t => S(y, un, t)?.gps || 0))), .5);
   html += card('', 'GPS mengikut tingkatan', 'Lebih rendah lebih baik', chartBox('t-gps', w => groupedBars(w, { cats: TINGS.map(tingCat), series: ser(y => TINGS.map(t => S(y, un, t)?.gps ?? null)), max: gMax2, step: .5, digits: 2, unit: '', label: 'GPS mengikut tingkatan' })) + yearLegend(ys));
+  html += card('', '% GPS mengikut tingkatan', 'Lebih tinggi lebih baik', chartBox('t-pct', w => groupedBars(w, { cats: TINGS.map(tingCat), series: ser(y => TINGS.map(t => S(y, un, t)?.pct ?? null)), label: '%GPS mengikut tingkatan' })) + yearLegend(ys));
   html += card('', 'Prestasi murid mengikut tingkatan (taburan gred)', nm(un),
     chartBox('t-grade', w => gradeStack(w, FORMS.flatMap((t, ti) => ys.map((y, yi) => ({ label: nm(t) + ' ' + y, st: S(y, un, t), color: yc(y), sep: ti > 0 && yi === 0 }))), 'Taburan gred mengikut tingkatan')) + gradeLegend());
-  html += card('', '% GPS tingkatan mengikut unit · sesi ' + F, 'Setiap warna ialah satu unit', chartBox('t-unit', w => groupedBars(w, { cats: TINGS.map(tingCat), series: SUBUNITS.map(u => ({ name: nm(u), color: UNIT_COLORS[u], values: TINGS.map(t => S(F, u, t)?.pct ?? null) })), label: 'Tingkatan mengikut unit' })) + legend(SUBUNITS.map(u => [nm(u), UNIT_COLORS[u]])));
+  const gMax3 = niceMax(Math.max(2, ...SUBUNITS.flatMap(u => TINGS.map(t => S(F, u, t)?.gps || 0))), .5);
+  html += card('', 'GPS tingkatan mengikut unit · sesi ' + F, 'Setiap warna ialah satu unit · lebih rendah lebih baik', chartBox('t-unit', w => groupedBars(w, { cats: TINGS.map(tingCat), series: SUBUNITS.map(u => ({ name: nm(u), color: UNIT_COLORS[u], values: TINGS.map(t => S(F, u, t)?.gps ?? null) })), max: gMax3, step: .5, digits: 2, unit: '', label: 'Tingkatan mengikut unit' })) + legend(SUBUNITS.map(u => [nm(u), UNIT_COLORS[u]])));
   html += endSec;
 
   /* ---- 4. Analisis lanjutan ---- */
   html += head('lanjutan', 'Analisis lanjutan', 'Analisis lanjutan', 'Peta haba, punca perubahan, perkembangan kohort murid, trend gred A dan enrolmen.');
-  const pctAll = UNITS.flatMap(u => TINGS.map(t => S(F, u, t)?.pct)).filter(v => v != null);
-  const [hlo, hhi] = [Math.min(...pctAll), Math.max(...pctAll)];
-  html += card('', 'Peta haba %GPS · sesi ' + F, 'Unit × tingkatan. Warna lebih gelap = %GPS lebih tinggi.',
-    chartBox('h-pct', w => heatmap(w, { rows: UNITS.map(u => SHORT[u]), cols: TINGS.map(tingCat), cell: (ri, ci) => { const s = S(F, UNITS[ri], TINGS[ci]); if (!s) return { fill: '#f4f6f8', ink: '#99a', text: '–', tip: 'Tiada data' }; return { ...seqBlue(s.pct, hlo, hhi), text: f1.format(s.pct), tip: nm(UNITS[ri]) + ' · ' + nm(TINGS[ci]) + '\n%GPS ' + f1.format(s.pct) + '% · GPS ' + f2.format(s.gps) + '\n' + f0.format(s.n) + ' murid' }; }, label: 'Peta haba' })));
+  const gAll = UNITS.flatMap(u => TINGS.map(t => S(F, u, t)?.gps)).filter(v => v != null);
+  const [hlo, hhi] = [Math.min(...gAll), Math.max(...gAll)];
+  html += card('', 'Peta haba GPS · sesi ' + F, 'Unit × tingkatan. Warna lebih gelap = GPS lebih rendah (lebih baik).',
+    chartBox('h-pct', w => heatmap(w, { rows: UNITS.map(u => SHORT[u]), cols: TINGS.map(tingCat), cell: (ri, ci) => { const s = S(F, UNITS[ri], TINGS[ci]); if (!s) return { fill: '#f4f6f8', ink: '#99a', text: '–', tip: 'Tiada data' }; return { ...seqBlue(-s.gps, -hhi, -hlo), text: f2.format(s.gps), tip: nm(UNITS[ri]) + ' · ' + nm(TINGS[ci]) + '\nGPS ' + f2.format(s.gps) + ' · %GPS ' + f1.format(s.pct) + '%\n' + f0.format(s.n) + ' murid' }; }, label: 'Peta haba' })));
   if (B) {
-    const ds = UNITS.flatMap(u => TINGS.map(t => { const a = S(B, u, t), b = S(F, u, t); return a && b ? b.pct - a.pct : null; })).filter(v => v != null);
-    const lim = Math.max(1, ...ds.map(Math.abs));
-    html += card('', 'Peta haba perubahan · ' + B + ' → ' + F, 'Biru = meningkat, jingga = menurun (mata %GPS)',
-      chartBox('h-delta', w => heatmap(w, { rows: UNITS.map(u => SHORT[u]), cols: TINGS.map(tingCat), cell: (ri, ci) => { const a = S(B, UNITS[ri], TINGS[ci]), b = S(F, UNITS[ri], TINGS[ci]); if (!a || !b) return { fill: '#f4f6f8', ink: '#99a', text: '–', tip: 'Tiada data' }; const d = b.pct - a.pct; return { ...divColor(d, lim), text: (d >= 0 ? '+' : '−') + f1.format(Math.abs(d)), tip: nm(UNITS[ri]) + ' · ' + nm(TINGS[ci]) + '\n' + B + ': ' + f1.format(a.pct) + '% → ' + F + ': ' + f1.format(b.pct) + '%' }; }, label: 'Peta haba perubahan' })));
-    const items = SUBUNITS.flatMap(u => FORMS.map(t => { const a = S(B, u, t), b = S(F, u, t); return a && b ? { label: SHORT[u] + ' · ' + nm(t), d: b.pct - a.pct, tip: nm(u) + ' · ' + nm(t) + '\n' + B + ': ' + f1.format(a.pct) + '% → ' + F + ': ' + f1.format(b.pct) + '%' } : null; })).filter(Boolean).sort((a, b) => b.d - a.d);
-    html += card('', 'Punca perubahan · ' + B + ' → ' + F, 'Perubahan %GPS setiap unit × tingkatan, disusun dari peningkatan terbesar', chartBox('div', w => divergingBars(w, items, 'Perubahan')));
+    const ds = UNITS.flatMap(u => TINGS.map(t => { const a = S(B, u, t), b = S(F, u, t); return a && b ? b.gps - a.gps : null; })).filter(v => v != null);
+    const lim = Math.max(.05, ...ds.map(Math.abs));
+    html += card('', 'Peta haba perubahan GPS · ' + B + ' → ' + F, 'Biru = bertambah baik (GPS turun), jingga = merosot (GPS naik)',
+      chartBox('h-delta', w => heatmap(w, { rows: UNITS.map(u => SHORT[u]), cols: TINGS.map(tingCat), cell: (ri, ci) => { const a = S(B, UNITS[ri], TINGS[ci]), b = S(F, UNITS[ri], TINGS[ci]); if (!a || !b) return { fill: '#f4f6f8', ink: '#99a', text: '–', tip: 'Tiada data' }; const d = b.gps - a.gps; return { ...divColor(-d, lim), text: (Math.abs(d) < .005 ? '±' : d > 0 ? '+' : '−') + f2.format(Math.abs(d)), tip: nm(UNITS[ri]) + ' · ' + nm(TINGS[ci]) + '\nGPS ' + B + ': ' + f2.format(a.gps) + ' → ' + F + ': ' + f2.format(b.gps) }; }, label: 'Peta haba perubahan' })));
+    const items = SUBUNITS.flatMap(u => FORMS.map(t => { const a = S(B, u, t), b = S(F, u, t); return a && b ? { label: SHORT[u] + ' · ' + nm(t), d: b.gps - a.gps, tip: nm(u) + ' · ' + nm(t) + '\nGPS ' + B + ': ' + f2.format(a.gps) + ' → ' + F + ': ' + f2.format(b.gps) } : null; })).filter(Boolean).sort((a, b) => a.d - b.d);
+    html += card('', 'Punca perubahan GPS · ' + B + ' → ' + F, 'Perubahan GPS setiap unit × tingkatan, disusun dari peningkatan terbesar (GPS turun paling banyak)', chartBox('div', w => divergingBars(w, items, 'Perubahan GPS', { gps: true })));
     const dm = UNITS.map(u => ({ u, a: S(B, u), b: S(F, u) })).filter(x => x.a && x.b);
-    const [dlo, dhi] = scaleAround(dm.flatMap(x => [x.a.pct, x.b.pct]), 2, 5);
-    html += card('', 'Pergerakan unit · ' + B + ' → ' + F, 'Titik kiri dan kanan ialah %GPS setiap sesi',
-      chartBox('dumb', w => dumbbell(w, dm.map(x => ({ label: nm(x.u), a: x.a.pct, b: x.b.pct, ca: yc(B), cb: yc(F), tipA: nm(x.u) + ' ' + B + ': ' + f1.format(x.a.pct) + '%', tipB: nm(x.u) + ' ' + F + ': ' + f1.format(x.b.pct) + '%' })), { lo: dlo, hi: dhi, label: 'Pergerakan unit' })) + yearLegend([B, F]));
+    const [dlo, dhi] = scaleAround(dm.flatMap(x => [x.a.gps, x.b.gps]), .05, .1);
+    html += card('', 'Pergerakan GPS unit · ' + B + ' → ' + F, 'Titik ialah GPS setiap sesi; garis biru = bertambah baik (GPS turun)',
+      chartBox('dumb', w => dumbbell(w, dm.map(x => ({ label: nm(x.u), a: x.a.gps, b: x.b.gps, ca: yc(B), cb: yc(F), tipA: nm(x.u) + ' ' + B + ': GPS ' + f2.format(x.a.gps), tipB: nm(x.u) + ' ' + F + ': GPS ' + f2.format(x.b.gps) })), { lo: dlo, hi: dhi, gps: true, label: 'Pergerakan GPS unit' })) + yearLegend([B, F]));
   }
   const cohorts = [];
   for (const y of ys) {
     const y2 = String(Number(y) + 1);
     if (!ys.includes(y2)) continue;
-    for (let k = 1; k <= 4; k++) { const a = S(y, un, 'TING ' + k), b = S(y2, un, 'TING ' + (k + 1)); if (a && b) cohorts.push({ label: 'Ting. ' + k + ' ' + y + ' → Ting. ' + (k + 1) + ' ' + y2, a: a.pct, b: b.pct, ca: yc(y), cb: yc(y2), tipA: 'Ting. ' + k + ' ' + y + ': ' + f1.format(a.pct) + '% (' + f0.format(a.n) + ' murid)', tipB: 'Ting. ' + (k + 1) + ' ' + y2 + ': ' + f1.format(b.pct) + '% (' + f0.format(b.n) + ' murid)' }); }
+    for (let k = 1; k <= 4; k++) { const a = S(y, un, 'TING ' + k), b = S(y2, un, 'TING ' + (k + 1)); if (a && b) cohorts.push({ label: 'Ting. ' + k + ' ' + y + ' → Ting. ' + (k + 1) + ' ' + y2, a: a.gps, b: b.gps, ca: yc(y), cb: yc(y2), tipA: 'Ting. ' + k + ' ' + y + ': GPS ' + f2.format(a.gps) + ' (' + f0.format(a.n) + ' murid)', tipB: 'Ting. ' + (k + 1) + ' ' + y2 + ': GPS ' + f2.format(b.gps) + ' (' + f0.format(b.n) + ' murid)' }); }
   }
-  const [clo, chi] = cohorts.length ? scaleAround(cohorts.flatMap(c => [c.a, c.b]), 2, 5) : [0, 100];
-  html += card('', 'Perkembangan kohort murid <span class="badge">baharu</span>', 'Kumpulan murid yang sama apabila naik tingkatan · ' + nm(un),
-    cohorts.length ? chartBox('cohort', w => dumbbell(w, cohorts, { lo: clo, hi: chi, label: 'Kohort' })) : '<p class="empty">Pilih sekurang-kurangnya dua sesi berturut-turut (contoh 2024 dan 2025) untuk melihat perkembangan kohort.</p>');
+  const [clo, chi] = cohorts.length ? scaleAround(cohorts.flatMap(c => [c.a, c.b]), .05, .1) : [1, 3];
+  html += card('', 'Perkembangan kohort murid (GPS) <span class="badge">baharu</span>', 'Kumpulan murid yang sama apabila naik tingkatan · ' + nm(un) + ' · garis biru = GPS turun (bertambah baik)',
+    cohorts.length ? chartBox('cohort', w => dumbbell(w, cohorts, { lo: clo, hi: chi, gps: true, label: 'Kohort GPS' })) : '<p class="empty">Pilih sekurang-kurangnya dua sesi berturut-turut (contoh 2024 dan 2025) untuk melihat perkembangan kohort.</p>');
   const gaSeries = UNITS.map(u => ({ key: u, name: nm(u), color: UNIT_COLORS[u], values: ys.map(y => S(y, u, tg)?.aShare ?? null) }));
   const gaMax = niceMax(Math.max(5, ...gaSeries.flatMap(s => s.values).filter(v => v != null)), 5);
   html += card('', 'Trend peratus murid gred A mengikut unit <span class="badge">baharu</span>', 'Peratus murid gred A bagi setiap sesi yang dipilih',
@@ -884,7 +887,17 @@ function render() {
   html += endSec;
 
   /* ---- 7. Jadual ---- */
-  html += head('jadual-sec', 'Jadual', 'Jadual perbandingan terperinci', '%GPS bagi setiap unit dan tingkatan untuk semua sesi yang dipilih.');
+  html += head('jadual-sec', 'Jadual', 'Jadual perbandingan terperinci', 'GPS dan %GPS bagi setiap unit dan tingkatan untuk semua sesi yang dipilih.');
+  let grows = '';
+  for (const u of UNITS) for (const t of TINGS) {
+    const st = ys.map(y => S(y, u, t));
+    if (st.every(s => !s)) continue;
+    const sf = S(F, u, t), sb = B ? S(B, u, t) : null, d = B ? delta(sb?.gps, sf?.gps, false, 2, '') : null;
+    const rel = sb && sf ? (sb.gps - sf.gps) / sb.gps * 100 : null;   // % peningkatan = penurunan GPS dalam peratus
+    grows += '<tr' + (t === 'KESELURUHAN' ? ' class="sum"' : '') + '><td>' + nm(u) + '</td><td>' + nm(t) + '</td>' + st.map(s => '<td>' + (s ? f2.format(s.gps) : '–') + '</td>').join('') +
+      '<td>' + (sf ? f0.format(sf.n) : '–') + '</td>' + (B ? '<td class="' + (d?.cls || 'same') + '">' + (d ? d.text : '–') + '</td><td class="' + (d?.cls || 'same') + '">' + (rel == null ? '–' : (Math.abs(rel) < .05 ? '±' : rel > 0 ? '+' : '−') + f1.format(Math.abs(rel)) + '%') + '</td>' : '') + '</tr>';
+  }
+  html += '<article class="card w12"><h3>Jadual perbandingan GPS</h3><p class="sub">GPS lebih rendah lebih baik. ▼ hijau = GPS turun (bertambah baik). "% peningkatan" = penurunan GPS berbanding ' + (B || 'sesi asas') + ' dalam peratus.</p><div class="tablewrap"><table><thead><tr><th>Unit</th><th>Tingkatan</th>' + ys.map(y => '<th style="color:' + yc(y) + '">GPS ' + y + '</th>').join('') + '<th>Murid ' + F + '</th>' + (B ? '<th>Perubahan GPS ' + B + '→' + F + '</th><th>% peningkatan</th>' : '') + '</tr></thead><tbody>' + grows + '</tbody></table></div></article>';
   let rows = '';
   for (const u of UNITS) for (const t of TINGS) {
     const st = ys.map(y => S(y, u, t));
@@ -893,7 +906,7 @@ function render() {
     rows += '<tr' + (t === 'KESELURUHAN' ? ' class="sum"' : '') + '><td>' + nm(u) + '</td><td>' + nm(t) + '</td>' + st.map(s => '<td>' + (s ? f1.format(s.pct) : '–') + '</td>').join('') +
       '<td>' + (sf ? f2.format(sf.gps) : '–') + '</td><td>' + (sf ? f0.format(sf.n) : '–') + '</td>' + (B ? '<td class="' + (d?.cls || 'same') + '">' + (d ? d.text : '–') + '</td>' : '') + '</tr>';
   }
-  html += '<article class="card w12"><div class="tablewrap"><table><thead><tr><th>Unit</th><th>Tingkatan</th>' + ys.map(y => '<th style="color:' + yc(y) + '">%GPS ' + y + '</th>').join('') + '<th>GPS ' + F + '</th><th>Murid ' + F + '</th>' + (B ? '<th>Perubahan ' + B + '→' + F + '</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div></article>';
+  html += '<article class="card w12"><h3>Jadual perbandingan %GPS</h3><p class="sub">%GPS lebih tinggi lebih baik.</p><div class="tablewrap"><table><thead><tr><th>Unit</th><th>Tingkatan</th>' + ys.map(y => '<th style="color:' + yc(y) + '">%GPS ' + y + '</th>').join('') + '<th>GPS ' + F + '</th><th>Murid ' + F + '</th>' + (B ? '<th>Perubahan ' + B + '→' + F + '</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div></article>';
   html += endSec;
 
   $('main').innerHTML = html;
