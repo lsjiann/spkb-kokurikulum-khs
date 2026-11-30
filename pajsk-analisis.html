@@ -528,15 +528,15 @@ function gradeStack(W, rows, label) {
 const gradeLegend = () => legend(GRADES.map((g, i) => ['Gred ' + g, GRADE_COLORS[i]]).concat([['angka kanan = bilangan murid', 'transparent']]));
 
 /* Radar */
-function radar(W, { axes, series, lo, hi, label }) {
+function radar(W, { axes, series, lo, hi, step = (hi - lo) / 4, fmt = f0, unit = '', label }) {
   const H = Math.min(340, W * .82), cx = W / 2, cy = H / 2 + 2, R = Math.min(W * .28, H / 2 - 30);
   const ang = i => -Math.PI / 2 + i * 2 * Math.PI / axes.length;
   const pt = (i, v) => { const r = R * Math.max(0, (v - lo) / (hi - lo)); return [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))]; };
   let out = '';
-  for (let k = 1; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
+  for (let v = lo + step; v <= hi + 1e-9; v += step) {
     out += '<polygon points="' + axes.map((_, i) => pt(i, v).join(',')).join(' ') + '" fill="none" stroke="#e3eaf1"/>';
-    out += txt(cx + 4, pt(0, v)[1] + 3, f0.format(v), { 'font-size': 9, fill: '#7d8fa0' });
+    const ringCount = Math.round((hi - lo) / step), kth = Math.round((v - lo) / step);
+    if (ringCount <= 4 || kth % 2 === 0) out += txt(cx + 4, pt(0, v)[1] + 3, fmt.format(v), { 'font-size': 9, fill: '#7d8fa0' });   // elak label bertindih
   }
   axes.forEach((a, i) => {
     const [x, y] = pt(i, hi);
@@ -548,7 +548,7 @@ function radar(W, { axes, series, lo, hi, label }) {
     const pts = s.values.map((v, i) => v == null ? null : pt(i, v));
     if (pts.some(p => !p)) return;
     out += '<polygon class="fade" points="' + pts.map(p => p.join(',')).join(' ') + '" fill="' + s.color + '" fill-opacity=".10" stroke="' + s.color + '" stroke-width="2.2" stroke-linejoin="round"/>';
-    pts.forEach((p, i) => { out += '<circle class="hit" cx="' + p[0] + '" cy="' + p[1] + '" r="5" fill="' + s.color + '" stroke="#fff" stroke-width="2"' + tip(s.name + '\n' + axes[i] + ': ' + f1.format(s.values[i]) + '%') + '/>'; });
+    pts.forEach((p, i) => { out += '<circle class="hit" cx="' + p[0] + '" cy="' + p[1] + '" r="5" fill="' + s.color + '" stroke="#fff" stroke-width="2"' + tip(s.name + '\n' + axes[i] + ': ' + (unit ? f1 : f2).format(s.values[i]) + unit) + '/>'; });
   });
   return svg(W, H, out, label);
 }
@@ -762,7 +762,7 @@ function render() {
   html += head('ringkasan', 'Ringkasan', 'Prestasi sekolah ' + (B ? B + ' → ' + F : F), 'Angka utama keseluruhan sekolah. Titik berwarna di bawah setiap angka menunjukkan sesi yang dipilih.');
   const kpis = [
     ['%GPS sekolah', s => s.pct, v => f1.format(v) + '<small>%</small>', true, 1, ' mata', false],
-    ['GPS sekolah', s => s.gps, v => f2.format(v), false, 2, '', true],
+    ['GPS sekolah', s => s.gps, v => f2.format(v), false, 2, '', false],   // garis ikut nilai sebenar: GPS turun → garis menurun
     ['Murid gred A', s => s.aShare, v => f1.format(v) + '<small>%</small>', true, 1, ' mata', false],
     ['Bilangan murid', s => s.n, v => f0.format(v), null, 0, ' murid', false]
   ];
@@ -795,9 +795,9 @@ function render() {
   html += card('', 'GPS mengikut unit', 'Lebih rendah lebih baik (1 = semua murid gred A)', chartBox('u-gps', w => groupedBars(w, { cats: UNITS.map(u => SHORT[u]), series: ser(y => UNITS.map(u => S(y, u, tg)?.gps ?? null)), max: gMax, step: .5, digits: 2, unit: '', label: 'GPS mengikut unit' })) + yearLegend(ys));
   html += card('w8', 'Prestasi murid mengikut unit (taburan gred)', 'Peratus murid bagi setiap gred. Halakan tetikus pada bar untuk melihat bilangan murid.',
     chartBox('u-grade', w => gradeStack(w, UNITS.flatMap((u, ui) => ys.map((y, yi) => ({ label: SHORT[u] + ' ' + y, st: S(y, u, tg), color: yc(y), sep: ui > 0 && yi === 0 }))), 'Taburan gred mengikut unit')) + gradeLegend());
-  const allPct = ys.flatMap(y => UNITS.map(u => S(y, u, tg)?.pct)).filter(v => v != null);
-  const rlo = allPct.length ? Math.max(0, Math.floor((Math.min(...allPct) - 8) / 10) * 10) : 0, rhi = allPct.length ? Math.min(100, Math.ceil((Math.max(...allPct) + 2) / 10) * 10) : 100;
-  html += card('w4', 'Profil unit (radar)', '%GPS · paksi bermula pada ' + rlo + '%', chartBox('u-radar', w => radar(w, { axes: UNITS.map(u => SHORT[u]), series: ys.map(y => ({ name: 'Sesi ' + y, color: yc(y), values: UNITS.map(u => S(y, u, tg)?.pct ?? null) })), lo: rlo, hi: rhi, label: 'Radar unit' })) + yearLegend(ys));
+  // Radar GPS (seperti carta Excel): paksi 0 hingga GPS tertinggi; bentuk lebih kecil = lebih baik
+  const rhi = niceMax(Math.max(2, ...ys.flatMap(y => UNITS.map(u => S(y, u, tg)?.gps || 0))), .5);
+  html += card('w4', 'Profil GPS unit (radar)', 'GPS lebih rendah lebih baik: bentuk lebih kecil = pencapaian lebih baik', chartBox('u-radar', w => radar(w, { axes: UNITS.map(u => SHORT[u]), series: ys.map(y => ({ name: 'Sesi ' + y, color: yc(y), values: UNITS.map(u => S(y, u, tg)?.gps ?? null) })), lo: 0, hi: rhi, step: .5, fmt: f2, label: 'Radar GPS unit' })) + yearLegend(ys));
   html += endSec;
 
   /* ---- 3. Mengikut tingkatan ---- */
